@@ -1,0 +1,182 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>Monster Auditor</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <main class="page-shell">
+    <section class="intro">
+      <p class="eyebrow">Prototipo local · dos modelos encadenados</p>
+      <h1>Revisa una imagen o un frame de cámara</h1>
+      <p>
+        El Modelo A decide si hay Monster. Solo si supera el umbral del metadata,
+        el Modelo B clasifica Mango Loco, Original o Ultra White.
+      </p>
+    </section>
+
+    <div class="status" [class.status-error]="engineState === 'error'">
+      @if (engineState === 'loading') {
+        <ion-spinner name="crescent"></ion-spinner>
+      }
+      <div>
+        <strong>Estado del motor</strong>
+        <p>{{ statusMessage }}</p>
+      </div>
+      <ion-badge
+        [color]="
+          engineState === 'ready'
+            ? 'success'
+            : engineState === 'models-missing'
+              ? 'warning'
+              : engineState === 'error'
+                ? 'danger'
+                : 'medium'
+        "
+      >
+        {{
+          engineState === 'ready'
+            ? 'Listo'
+            : engineState === 'models-missing'
+              ? 'Sin modelos'
+              : engineState === 'error'
+                ? 'Error'
+                : 'Cargando'
+        }}
+      </ion-badge>
+    </div>
+
+    @if (errorMessage) {
+      <p class="error-box" role="alert">{{ errorMessage }}</p>
+    }
+
+    <div class="workspace">
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>1. Fuente visual</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          <div class="actions">
+            <ion-button (click)="fileInput.click()">Elegir imagen</ion-button>
+            <input
+              #fileInput
+              hidden
+              type="file"
+              accept="image/*"
+              (change)="onFileSelected($event)"
+            />
+            @if (!cameraActive) {
+              <ion-button fill="outline" (click)="startCamera()">
+                Iniciar cámara
+              </ion-button>
+            } @else {
+              <ion-button color="danger" fill="outline" (click)="stopCamera()">
+                Detener cámara
+              </ion-button>
+            }
+          </div>
+
+          <p class="source-label">{{ sourceDescription }}</p>
+          <video
+            #video
+            [class.hidden]="!cameraActive"
+            autoplay
+            muted
+            playsinline
+            aria-label="Vista previa de la cámara"
+          ></video>
+          <canvas
+            #canvas
+            [class.hidden]="!hasFrame"
+            aria-label="Frame que se entrega al pipeline"
+          ></canvas>
+          @if (!hasFrame) {
+            <div class="empty-preview">Aquí aparecerá el frame seleccionado.</div>
+          }
+
+          <ion-button
+            expand="block"
+            [disabled]="
+              !hasFrame || engineState !== 'ready' || analyzing || pipeline.busy
+            "
+            (click)="analyzeCurrentFrame()"
+          >
+            @if (analyzing) {
+              <ion-spinner name="dots"></ion-spinner>
+            } @else {
+              Analizar frame
+            }
+          </ion-button>
+        </ion-card-content>
+      </ion-card>
+
+      <ion-card>
+        <ion-card-header>
+          <ion-card-title>2. Resultado</ion-card-title>
+        </ion-card-header>
+        <ion-card-content>
+          @if (result) {
+            <p class="decision">{{ classLabel(result.terminalClass) }}</p>
+            <dl>
+              <div>
+                <dt>Probabilidad Monster</dt>
+                <dd>{{ percent(result.monsterProbability) }}</dd>
+              </div>
+              <div>
+                <dt>Modelo de sabores</dt>
+                <dd>{{ result.flavorExecuted ? 'Ejecutado' : 'No ejecutado' }}</dd>
+              </div>
+              <div>
+                <dt>Confianza de sabor</dt>
+                <dd>{{ percent(result.flavorProbability) }}</dd>
+              </div>
+              <div>
+                <dt>Latencia Modelo A</dt>
+                <dd>{{ milliseconds(result.presenceLatencyMs) }}</dd>
+              </div>
+              <div>
+                <dt>Latencia Modelo B</dt>
+                <dd>{{ milliseconds(result.flavorLatencyMs) }}</dd>
+              </div>
+              <div>
+                <dt>Latencia total</dt>
+                <dd>{{ milliseconds(result.totalLatencyMs) }}</dd>
+              </div>
+            </dl>
+          } @else {
+            <div class="empty-result">
+              El resultado aparecerá después de analizar una imagen o un frame.
+            </div>
+          }
+        </ion-card-content>
+      </ion-card>
+    </div>
+
+    <ion-card class="scope-card">
+      <ion-card-header>
+        <ion-card-title>Qué está analizando realmente</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <ul>
+          <li>
+            Esta versión toma la imagen o el frame completo como una ROI y lo
+            redimensiona a 224 × 224 RGB.
+          </li>
+          <li>
+            La entrada ONNX es float32 NHWC con rango 0..255. La capa Rescaling
+            vive dentro de cada modelo.
+          </li>
+          <li>
+            No es detección de objetos: no encuentra todas las latas ni produce
+            cajas delimitadoras.
+          </li>
+          <li>
+            OpenCV.js, ONNX Runtime WASM, metadata y modelos se cargan desde
+            assets locales. La cámara descarta frames si una inferencia sigue
+            ocupada.
+          </li>
+        </ul>
+      </ion-card-content>
+    </ion-card>
+  </main>
+</ion-content>

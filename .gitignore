@@ -1,1 +1,33 @@
+# Entorno de Python
 .venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# El dataset se reconstruye con download_dataset.py + prepare.py.
+# data/manifest_fuente.jsonl SI entra: es la receta reproducible.
+data/raw/
+data/prepared/
+
+# Modelos, reportes y graficos: los regeneran train.py, evaluate.py y graficos.py.
+artifacts/
+
+# Material de trabajo local, pesado y no necesario para reproducir.
+fotos_telefono/
+negativos_extra/
+soda_can/
+_demo/
+resultado.jpg
+*.log
+
+# Ionic / Angular: dependencias y builds reproducibles.
+ionic-monster-auditor/node_modules/
+ionic-monster-auditor/www/
+ionic-monster-auditor/.angular/
+# "npm run sync:assets" los reconstruye desde node_modules y artifacts/.
+ionic-monster-auditor/src/assets/vendor/
+ionic-monster-auditor/src/assets/models/
+
+# Editores
+.idea/
+.vscode/
