@@ -7,6 +7,7 @@ import tensorflow as tf
 
 from config import ARTIFACTS_DIR, FLAVORS
 
+# 1. Preprocesamiento idéntico al contrato de entrenamiento
 
 def image(path: str):
     bgr = cv2.imread(path)
@@ -16,6 +17,7 @@ def image(path: str):
     rgb = cv2.resize(rgb, (224, 224)).astype("float32")
     return rgb[None, ...]
 
+# 2. Inferencia en cascada sobre una fotografía
 
 def main() -> None:
     parser = argparse.ArgumentParser()

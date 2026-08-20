@@ -10,6 +10,7 @@ import argparse
 import os
 import sys
 
+# 1. Lectura temprana de --device
 
 def _mode_from_command_line() -> str:
     parser = argparse.ArgumentParser(add_help=False)
@@ -20,11 +21,13 @@ def _mode_from_command_line() -> str:
 
 DEVICE_MODE = _mode_from_command_line()
 
+# 2. Variables que deben fijarse antes de importar TensorFlow
 # CUDA_VISIBLE_DEVICES debe establecerse antes de importar TensorFlow. En auto
 # no se toca: TensorFlow elegira GPU para operaciones compatibles si la detecta.
 if DEVICE_MODE == "cpu":
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 
+# 3. Validación y descripción del dispositivo efectivo
 
 def configure_tensorflow(tf) -> str:
     """Configura crecimiento de memoria y muestra el dispositivo elegido."""
@@ -32,7 +35,8 @@ def configure_tensorflow(tf) -> str:
     if DEVICE_MODE == "gpu" and not gpus:
         raise SystemExit(
             "Pediste --device gpu, pero TensorFlow no detecta GPU. "
-            "Revisa nvidia-smi, driver, AMI y tensorflow[and-cuda]."
+            "En Windows nativo usa --device cpu; --device gpu requiere "
+            "un sistema donde TensorFlow tenga soporte de GPU."
         )
     if gpus:
         try:

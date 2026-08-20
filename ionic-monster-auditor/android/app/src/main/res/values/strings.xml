@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Monster Auditor</string>
+    <string name="title_activity_main">Monster Auditor</string>
+    <string name="package_name">cl.mattias.monsterauditor</string>
+    <string name="custom_url_scheme">cl.mattias.monsterauditor</string>
+</resources>

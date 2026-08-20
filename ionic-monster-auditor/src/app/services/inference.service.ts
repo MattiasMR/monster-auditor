@@ -17,6 +17,7 @@ interface LoadedSessions {
 
 @Injectable({ providedIn: 'root' })
 export class InferenceService {
+  // 1. Estado reutilizable: metadata, sesiones y carga única
   private metadataValue?: ModelMetadata;
   private sessions?: LoadedSessions;
   private initialization?: Promise<ModelMetadata>;
@@ -28,6 +29,7 @@ export class InferenceService {
     return this.metadataValue;
   }
 
+  // 2. API pública para inicializar y predecir
   initialize(): Promise<ModelMetadata> {
     if (!this.initialization) {
       this.initialization = this.initializeOnce().catch((error: unknown) => {
@@ -91,6 +93,7 @@ export class InferenceService {
     };
   }
 
+  // 3. Carga local de metadata, WASM y ambos modelos ONNX
   private async initializeOnce(): Promise<ModelMetadata> {
     const metadataResponse = await fetch(
       new URL('assets/models/metadata.json', document.baseURI),
@@ -137,6 +140,7 @@ export class InferenceService {
     return metadata;
   }
 
+  // 4. Construcción del tensor y ejecución de una sesión
   private async run(
     session: ort.InferenceSession,
     descriptor: ModelDescriptor,
@@ -183,6 +187,7 @@ export class InferenceService {
     return this.sessions;
   }
 
+  // 5. Comprobaciones finales de nombres y cantidad de entradas/salidas
   private validateSession(
     session: ort.InferenceSession,
     descriptor: ModelDescriptor,

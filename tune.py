@@ -20,6 +20,7 @@ from sklearn.metrics import f1_score
 from config import ARTIFACTS_DIR, SEED, TASKS
 from train import compile_model, load_data, predictions
 
+# 1. Callback que comunica cada época a Optuna
 
 class ReportToOptuna(tf.keras.callbacks.Callback):
     def __init__(self, trial: optuna.Trial, metric: str):
@@ -35,6 +36,7 @@ class ReportToOptuna(tf.keras.callbacks.Callback):
         if self.trial.should_prune():
             raise optuna.TrialPruned()
 
+# 2. Función objetivo: crea un modelo nuevo por trial
 
 def objective(task: str, epochs: int, train, validation):
     def run(trial: optuna.Trial) -> float:
@@ -52,6 +54,7 @@ def objective(task: str, epochs: int, train, validation):
         return float(f1_score(labels, predicted, average=average, zero_division=0))
     return run
 
+# 3. Estudio persistente y escritura de mejores hiperparámetros
 
 def main() -> None:
     parser = argparse.ArgumentParser()

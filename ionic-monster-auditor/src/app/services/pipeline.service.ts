@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { InferenceService } from './inference.service';
 import { OpenCvService } from './open-cv.service';
 
+// 1. Resultado terminal que consume la interfaz
 export interface PipelineResult {
   state: 'no_monster' | 'monster';
   terminalClass: string;
@@ -23,6 +24,7 @@ export class InferenceBusyError extends Error {
 
 @Injectable({ providedIn: 'root' })
 export class PipelineService {
+  // 2. Dependencias y control de backpressure
   private readonly openCv = inject(OpenCvService);
   private readonly inference = inject(InferenceService);
   private running = false;
@@ -31,6 +33,7 @@ export class PipelineService {
     return this.running;
   }
 
+  // 3. Cascada: preprocesar -> presencia -> sabor solo si supera el umbral
   async analyze(canvas: HTMLCanvasElement): Promise<PipelineResult> {
     if (this.running) {
       throw new InferenceBusyError();

@@ -51,6 +51,7 @@ type EngineState = 'loading' | 'ready' | 'models-missing' | 'error';
   ],
 })
 export class HomePage implements AfterViewInit, OnDestroy {
+  // 1. Servicios y referencias a video/canvas
   private readonly openCv = inject(OpenCvService);
   private readonly inference = inject(InferenceService);
   readonly pipeline = inject(PipelineService);
@@ -62,6 +63,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
   @ViewChild('canvas', { static: true })
   private canvasRef!: ElementRef<HTMLCanvasElement>;
 
+  // 2. Estado que se presenta en el template
   engineState: EngineState = 'loading';
   statusMessage = 'Cargando OpenCV.js y metadata local...';
   errorMessage = '';
@@ -75,6 +77,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
   private animationFrame?: number;
   private nextAnalysisAt = 0;
 
+  // 3. Ciclo de vida de la página
   ngAfterViewInit(): void {
     void this.initializeRuntimes();
   }
@@ -83,6 +86,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
     this.stopCamera();
   }
 
+  // 4. Entrada desde una fotografía local
   async onFileSelected(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -117,6 +121,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
     }
   }
 
+  // 5. Inicio, loop y cierre de cámara
   async startCamera(): Promise<void> {
     this.errorMessage = '';
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -164,6 +169,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
     }
   }
 
+  // 6. Ejecución del pipeline y presentación del resultado
   async analyzeCurrentFrame(): Promise<void> {
     if (
       !this.hasFrame ||
@@ -213,6 +219,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
     return value === null ? 'No ejecutado' : value.toFixed(1) + ' ms';
   }
 
+  // 7. Inicialización de OpenCV y ONNX Runtime
   private async initializeRuntimes(): Promise<void> {
     try {
       await this.openCv.load();
@@ -256,6 +263,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
     this.animationFrame = requestAnimationFrame(tick);
   }
 
+  // 8. Dibujo normalizado de cualquier fuente visual en el canvas
   private drawSource(
     source: CanvasImageSource,
     sourceWidth: number,
@@ -276,6 +284,7 @@ export class HomePage implements AfterViewInit, OnDestroy {
     context.drawImage(source, 0, 0, canvas.width, canvas.height);
   }
 
+  // 9. Mensajes legibles para fallos del navegador o dispositivo
   private cameraErrorMessage(error: unknown): string {
     if (error instanceof DOMException && error.name === 'NotAllowedError') {
       return 'Permiso de camara denegado. Habilitalo en el navegador.';

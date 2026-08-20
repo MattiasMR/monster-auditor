@@ -13,6 +13,7 @@ from sklearn.metrics import average_precision_score, accuracy_score, f1_score, p
 from config import ARTIFACTS_DIR, BATCH_SIZE, DATA_DIR, IMAGE_SIZE, SEED, TASKS
 from model import build_cnn
 
+# 1. Carga de train, validation o test
 
 def load_data(task: str, split: str, shuffle: bool) -> tf.data.Dataset:
     info = TASKS[task]
@@ -25,6 +26,7 @@ def load_data(task: str, split: str, shuffle: bool) -> tf.data.Dataset:
     # omiten lotes aqui: Keras conoce el largo real de cada epoca.
     return dataset.prefetch(tf.data.AUTOTUNE)
 
+# 2. Conversión de salidas y cálculo de métricas
 
 def predictions(model: tf.keras.Model, dataset: tf.data.Dataset, binary: bool):
     labels, probabilities = [], []
@@ -50,6 +52,7 @@ def scores(labels, predicted, probabilities, task: str) -> dict:
         "macro_f1": float(f1_score(labels, predicted, average="macro", zero_division=0)),
     }
 
+# 3. Construcción y compilación de la CNN
 
 def compile_model(task: str, filters: int, dropout: float, learning_rate: float) -> tf.keras.Model:
     model = build_cnn(TASKS[task]["units"], filters, dropout, task)
@@ -62,6 +65,7 @@ def compile_model(task: str, filters: int, dropout: float, learning_rate: float)
                       loss="sparse_categorical_crossentropy", metrics=["accuracy"])
     return model
 
+# 4. Entrenamiento final y persistencia de artefactos
 
 def main() -> None:
     parser = argparse.ArgumentParser()

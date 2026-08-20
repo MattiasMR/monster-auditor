@@ -10,57 +10,79 @@ entrenamiento. dataset_original queda intacto y data/ se puede recrear.
 """
 
 import argparse
+import os
 import random
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from config import DATA_DIR, FLAVORS, SEED, SOURCE_DIR
 
+# 1. Formatos y paralelismo
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 VALIDATION_FRACTION = 0.20
+# Decodificar y escribir imágenes mezcla CPU e I/O. Más hilos que este límite
+# suelen saturar el disco de una laptop sin mejorar el tiempo total.
+WORKERS = min(8, max(2, os.cpu_count() or 2))
 
+# 2. Lectura y normalización de cada imagen
 
 def images(folder: Path) -> list[Path]:
     return sorted(path for path in folder.iterdir() if path.suffix.lower() in EXTENSIONS)
 
 
+def convert_image(path: Path, destination: Path) -> bool:
+    """Convierte una imagen; devuelve False si está dañada o es ilegible."""
+    try:
+        with Image.open(path) as image:
+            # Exif corrige fotos tomadas de lado. Algunos PNG usan paleta con
+            # transparencia en bytes: se compone sobre blanco porque JPEG/RGB
+            # no tiene canal alpha.
+            image = ImageOps.exif_transpose(image)
+            if image.mode == "P" and isinstance(image.info.get("transparency"), bytes):
+                try:
+                    image.apply_transparency()
+                except (IndexError, ValueError):
+                    pass
+                image = image.convert("RGBA")
+            if image.mode in {"RGBA", "LA"}:
+                background = Image.new("RGB", image.size, "white")
+                background.paste(image, mask=image.getchannel("A"))
+                image = background
+            else:
+                image = image.convert("RGB")
+            image = image.resize((224, 224), Image.Resampling.BILINEAR)
+            image.save(destination, "JPEG", quality=90)
+        return True
+    except (UnidentifiedImageError, OSError, ValueError):
+        return False
+
+
 def copy_images(paths: list[Path], destination: Path) -> int:
     destination.mkdir(parents=True, exist_ok=True)
+    jobs = ((path, destination / f"{index:05d}.jpg") for index, path in enumerate(paths))
     saved = 0
     skipped = 0
-    for path in paths:
-        try:
-            with Image.open(path) as image:
-                # Exif corrige fotos tomadas de lado. Algunos PNG usan paleta
-                # con transparencia en bytes: primero se vuelve RGBA y luego se
-                # compone sobre blanco, porque JPEG/RGB no tiene canal alpha.
-                image = ImageOps.exif_transpose(image)
-                if image.mode == "P" and isinstance(image.info.get("transparency"), bytes):
-                    try:
-                        image.apply_transparency()
-                    except (IndexError, ValueError):
-                        # Paleta mal formada: aun intentamos obtener RGBA en vez
-                        # de abortar toda la preparación por una sola imagen.
-                        pass
-                    image = image.convert("RGBA")
-                if image.mode in {"RGBA", "LA"}:
-                    background = Image.new("RGB", image.size, "white")
-                    background.paste(image, mask=image.getchannel("A"))
-                    image = background
-                else:
-                    image = image.convert("RGB")
-                image = image.resize((224, 224), Image.Resampling.BILINEAR)
-                image.save(destination / f"{saved:05d}.jpg", "JPEG", quality=90)
-            saved += 1
-        except (UnidentifiedImageError, OSError, ValueError):
-            # Se informa el total; no se modifica nunca el archivo fuente corrupto.
-            skipped += 1
+    total = len(paths)
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as executor:
+        for completed, converted in enumerate(executor.map(lambda job: convert_image(*job), jobs), 1):
+            if converted:
+                saved += 1
+            else:
+                skipped += 1
+            if completed % 100 == 0 or completed == total:
+                print(f"  {destination.name}: {completed}/{total} imágenes", end="\r", flush=True)
+
+    if total:
+        print(" " * 80, end="\r")
     if skipped:
         print(f"  {destination}: se omitieron {skipped} archivos ilegibles")
     return saved
 
+# 3. Split reproducible y organización por clase
 
 def split_train(paths: list[Path], key: str) -> tuple[list[Path], list[Path]]:
     shuffled = paths.copy()
@@ -102,6 +124,7 @@ def prepare_flavor() -> None:
                                  DATA_DIR / "flavor" / "test" / label)
         print(f"{'':7} {'':20} test ={test_count:4}")
 
+# 4. Interfaz de línea de comandos
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -116,6 +139,7 @@ def main() -> None:
     if DATA_DIR.exists():
         shutil.rmtree(DATA_DIR)
 
+    print(f"Convirtiendo imágenes con hasta {WORKERS} hilos...")
     prepare_binary()
     prepare_flavor()
     print("\nListo. dataset_original no fue modificado.")

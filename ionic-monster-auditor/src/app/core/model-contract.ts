@@ -1,3 +1,4 @@
+// 1. Tipos compartidos entre metadata, ONNX Runtime y el pipeline
 export type OutputKind = 'logits' | 'probabilities';
 
 export interface InputContract {
@@ -43,6 +44,7 @@ export class ModelAssetsUnavailableError extends Error {
   }
 }
 
+// 2. Validadores internos de metadata.json
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -93,6 +95,7 @@ function validateDescriptor(
   };
 }
 
+// 3. Validación completa del contrato exportado por Python
 export function parseMetadata(value: unknown): ModelMetadata {
   if (!isRecord(value)) {
     throw new Error('metadata.json no contiene un objeto.');
@@ -183,6 +186,7 @@ export function parseMetadata(value: unknown): ModelMetadata {
   };
 }
 
+// 4. Conversión de logits o salidas finales a probabilidades
 export function sigmoid(value: number): number {
   if (value >= 0) {
     return 1 / (1 + Math.exp(-value));

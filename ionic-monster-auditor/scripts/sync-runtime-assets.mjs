@@ -2,6 +2,7 @@ import { copyFile, mkdir, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// 1. Mapa desde dependencias npm hacia assets servidos por la app
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const runtimeAssets = [
@@ -19,6 +20,7 @@ const runtimeAssets = [
   ],
 ];
 
+// 2. Validación y copia de cada runtime local
 async function assertFile(path) {
   const information = await stat(path);
   if (!information.isFile() || information.size === 0) {
@@ -37,6 +39,7 @@ export async function syncRuntimeAssets() {
   }
 }
 
+// 3. Entrada directa desde npm run sync:runtime
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await syncRuntimeAssets();
 }

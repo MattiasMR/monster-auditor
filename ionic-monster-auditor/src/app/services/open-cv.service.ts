@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 
+// 1. Superficie mínima de OpenCV.js que usa esta aplicación
 interface OpenCvMat {
   readonly data: Uint8Array;
   delete(): void;
@@ -42,6 +43,7 @@ const OPENCV_SCRIPT_PATH = 'assets/vendor/opencv/opencv.js';
 
 @Injectable({ providedIn: 'root' })
 export class OpenCvService {
+  // 2. Carga única del runtime local
   private cvPromise?: Promise<OpenCvApi>;
 
   load(): Promise<OpenCvApi> {
@@ -54,6 +56,7 @@ export class OpenCvService {
     return this.cvPromise;
   }
 
+  // 3. Preprocesamiento: canvas RGBA -> RGB 224x224 -> float32 NHWC
   async prepareInput(
     canvas: HTMLCanvasElement,
     imageSize = 224,
@@ -102,6 +105,7 @@ export class OpenCvService {
     }
   }
 
+  // 4. Inserción del script y resolución de la API WebAssembly
   private async loadOnce(): Promise<OpenCvApi> {
     if (!window.cv) {
       await this.appendLocalScript();

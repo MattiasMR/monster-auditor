@@ -6,6 +6,7 @@
 
 <ion-content>
   <main class="page-shell">
+    <!-- 1. Explicación del prototipo -->
     <section class="intro">
       <p class="eyebrow">Prototipo local · dos modelos encadenados</p>
       <h1>Revisa una imagen o un frame de cámara</h1>
@@ -15,6 +16,7 @@
       </p>
     </section>
 
+    <!-- 2. Estado de OpenCV, metadata y sesiones ONNX -->
     <div class="status" [class.status-error]="engineState === 'error'">
       @if (engineState === 'loading') {
         <ion-spinner name="crescent"></ion-spinner>
@@ -50,6 +52,7 @@
       <p class="error-box" role="alert">{{ errorMessage }}</p>
     }
 
+    <!-- 3. Fuente visual y resultado de la cascada -->
     <div class="workspace">
       <ion-card>
         <ion-card-header>
@@ -151,32 +154,5 @@
         </ion-card-content>
       </ion-card>
     </div>
-
-    <ion-card class="scope-card">
-      <ion-card-header>
-        <ion-card-title>Qué está analizando realmente</ion-card-title>
-      </ion-card-header>
-      <ion-card-content>
-        <ul>
-          <li>
-            Esta versión toma la imagen o el frame completo como una ROI y lo
-            redimensiona a 224 × 224 RGB.
-          </li>
-          <li>
-            La entrada ONNX es float32 NHWC con rango 0..255. La capa Rescaling
-            vive dentro de cada modelo.
-          </li>
-          <li>
-            No es detección de objetos: no encuentra todas las latas ni produce
-            cajas delimitadoras.
-          </li>
-          <li>
-            OpenCV.js, ONNX Runtime WASM, metadata y modelos se cargan desde
-            assets locales. La cámara descarta frames si una inferencia sigue
-            ocupada.
-          </li>
-        </ul>
-      </ion-card-content>
-    </ion-card>
   </main>
 </ion-content>

@@ -5,7 +5,10 @@ import { InferenceService } from './inference.service';
 import { OpenCvService } from './open-cv.service';
 import { InferenceBusyError, PipelineService } from './pipeline.service';
 
-const metadata: ModelMetadata = {
+// Doble de prueba deliberadamente pequeño. No representa metadata.json ni
+// limita la app a tres sabores: solo basta para probar el enrutamiento y el
+// argmax del PipelineService sin cargar OpenCV ni los ONNX reales.
+const testMetadata: ModelMetadata = {
   schemaVersion: 1,
   ready: true,
   input: {
@@ -43,7 +46,7 @@ describe('PipelineService', () => {
     inference = jasmine.createSpyObj<InferenceService>(
       'InferenceService',
       ['predictPresence', 'predictFlavor'],
-      { metadata },
+      { metadata: testMetadata },
     );
     TestBed.configureTestingModule({
       providers: [

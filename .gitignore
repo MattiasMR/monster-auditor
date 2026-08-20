@@ -5,14 +5,17 @@ __pycache__/
 .pytest_cache/
 
 # Fuente local grande y datos derivados. Nunca se suben a Git.
-dataset_original/
+# Sin la barra final también ignora enlaces/junctions de Windows.
+dataset_original
+.dataset_original_path
 archive.zip
 data/
 
-# Modelos, reportes y graficos: los regeneran train.py, evaluate.py y graficos.py.
+# Modelos y reportes: los regeneran train.py, evaluate.py y export_onnx.py.
 artifacts/
 
 # Material de trabajo local, pesado y no necesario para reproducir.
+estudiar/
 fotos_telefono/
 negativos_extra/
 soda_can/
@@ -20,13 +23,14 @@ _demo/
 resultado.jpg
 *.log
 
-# Llaves privadas de EC2: se usan localmente con SSH/SCP, nunca en Git.
+# Llaves privadas: nunca se suben a Git.
 *.pem
 
 # Ionic / Angular: dependencias y builds reproducibles.
 ionic-monster-auditor/node_modules/
 ionic-monster-auditor/www/
 ionic-monster-auditor/.angular/
+ionic-monster-auditor/monster_auditor.apk
 # "npm run sync:assets" los reconstruye desde node_modules y artifacts/.
 ionic-monster-auditor/src/assets/vendor/
 ionic-monster-auditor/src/assets/models/

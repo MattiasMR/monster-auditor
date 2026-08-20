@@ -1,108 +1,203 @@
-# Monster Auditor — versión simple
+# Monster Auditor
 
-Clasifica **una imagen completa o una ROI elegida por ti**. No detecta cajas ni
-cuenta latas. Primero pregunta si es Monster; si responde sí, clasifica uno de
-siete sabores:
-
-`mango_loco`, `original`, `ultra_white`, `ultra_peachy_keen`,
-`aussie_lemonade`, `zero_sugar` y `ultra_gold`.
-
-## La idea en 30 segundos
+Proyecto de clasificación de imágenes ejecutado localmente en Windows. Usa dos
+modelos en cascada:
 
 ```text
-foto -> Modelo A: Monster / no Monster -> Modelo B: 7 sabores (solo si A acepta)
+imagen o ROI RGB 224x224
+        |
+        v
+Modelo A: Monster / no Monster
+        | P(Monster) >= 0.5
+        v
+Modelo B: uno de 7 sabores
 ```
 
-Son dos modelos porque el de sabores siempre debe elegir un sabor: no sabe decir
-"esto es Coca-Cola". Esa pregunta se la dejamos al Modelo A.
+El Modelo A evita que el clasificador de sabores invente una clase para una
+Coca-Cola, una persona o una mesa. El proyecto clasifica una imagen completa o
+una región de interés; no detecta ni cuenta objetos automáticamente.
 
-## Por qué ahora hay train, validation y test
+## Entorno soportado
 
-Kaggle publicó solo `train` y `val`. Su `val` es una evaluación que el autor
-del dataset reservó; en este proyecto la renombramos **test**. Del `train`
-original sacamos de forma aleatoria y con semilla 34: 80 % para entrenar y 20 %
-para validation.
+La ruta documentada y probada es:
 
-| Split | Para qué sirve |
-|---|---|
-| train | aprende los pesos del modelo |
-| validation | eliges épocas, filtros, dropout y Optuna |
-| test | lo abres al final para informar un resultado honesto |
+- Windows 10/11 de 64 bits y PowerShell.
+- Python 3.12 de 64 bits.
+- TensorFlow 2.21 ejecutándose en CPU.
+- Node.js compatible con Angular 20: `20.19+`, `22.12+` o `24+`.
+- Al menos 25 GB libres para la caché de Kaggle, los datos preparados y el
+  entorno.
 
-Si usas test para elegir parámetros, deja de ser un examen final y pasa a ser
-otro validation. Por eso `tune.py` nunca lo carga.
-
-## Un solo flujo
+## 1. Crear el entorno de Python
 
 ```powershell
+py -3.12 --version
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-# En una EC2 nueva. En tu laptop, omite esto si ya existe dataset_original/.
-.\.venv\Scripts\python.exe download_dataset.py
-.\.venv\Scripts\python.exe prepare_dataset.py --clean
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
 
-# Baseline simple: primero que funcione.
-.\.venv\Scripts\python.exe train.py --task binary
-.\.venv\Scripts\python.exe train.py --task flavor
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
 
-# Opcional: busca mejores parámetros SOLO con validation.
-.\.venv\Scripts\python.exe tune.py --task binary --trials 10 --epochs 12
-.\.venv\Scripts\python.exe tune.py --task flavor --trials 15 --epochs 15
+Si `py` no existe pero `python --version` muestra Python 3.12, reemplaza
+`py -3.12` por `python` al crear el entorno.
 
-# Reentrena una vez con los mejores parámetros que guardó Optuna.
-.\.venv\Scripts\python.exe train.py --task binary --use-best
-.\.venv\Scripts\python.exe train.py --task flavor --use-best
+## 2. Obtener el dataset
 
-# Solo cuando decidiste que esa es la versión final:
-.\.venv\Scripts\python.exe evaluate.py --test
-.\.venv\Scripts\python.exe export_onnx.py
+El origen es el dataset público `chimekchimonides/monster-energy-drink-dataset`
+de Kaggle. Si Kaggle pide autenticación, descarga `kaggle.json` desde la
+configuración de tu cuenta y guárdalo sin editarlo:
 
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.kaggle"
+Copy-Item "C:\ruta\a\kaggle.json" "$env:USERPROFILE\.kaggle\kaggle.json"
+```
+
+Descarga y configura la fuente:
+
+```powershell
+python download_dataset.py
+python -c "from config import SOURCE_DIR; print(SOURCE_DIR)"
+```
+
+KaggleHub guarda la descarga en su caché. `download_dataset.py` crea una
+*junction* llamada `dataset_original` o un archivo local de referencia; no
+duplica los aproximadamente 17 GB del dataset.
+
+## 3. Preparar train, validation y test
+
+Ejecuta una vez:
+
+```powershell
+python prepare_dataset.py --clean
+```
+
+La preparación corrige orientación, compone transparencias, convierte todo a
+JPEG RGB `224x224` y crea:
+
+```text
+data/
+  binary/{train,validation,test}/{no_monster,monster}
+  flavor/{train,validation,test}/{7 sabores}
+```
+
+El `train` original de Kaggle se divide de forma reproducible en 80 % train y
+20 % validation usando la semilla 34. El `val` original se conserva como test.
+Las imágenes versionadas de `negativos_dificiles/` se agregan únicamente al
+train/validation del Modelo A.
+
+## 4. Entrenar los dos modelos
+
+Primero puedes hacer una prueba técnica de una época. Confirma que el pipeline
+funciona, pero sus modelos no representan la calidad final:
+
+```powershell
+python train.py --task binary --epochs 1 --device cpu
+python train.py --task flavor --epochs 1 --device cpu
+```
+
+Luego entrena los baselines completos; estos comandos reemplazan los modelos
+de una época:
+
+```powershell
+python train.py --task binary --epochs 20 --patience 4 --device cpu
+python train.py --task flavor --epochs 25 --patience 5 --device cpu
+```
+
+`EarlyStopping` puede terminar antes si `val_loss` deja de mejorar. Cada modelo
+guarda el mejor checkpoint y sus métricas de validation en:
+
+```text
+artifacts/binary/{model.keras,metadata.json,history.json}
+artifacts/flavor/{model.keras,metadata.json,history.json}
+```
+
+## 5. Probar fotografías locales
+
+Hazlo después de entrenar ambos modelos, porque `predict.py` siempre carga A y
+B:
+
+```powershell
+python predict.py ".\fotos_prueba\20260818_121756.jpg"
+```
+
+Primero imprime `P(Monster)`. Si es menor que `0.5`, rechaza la imagen y no
+ejecuta B. Si supera el umbral, imprime el sabor con mayor probabilidad.
+
+Estas fotos ayudan a revisar el comportamiento real, pero no deben moverse a
+train después de mirar su resultado si luego se pretende reportarlas como una
+evaluación independiente.
+
+## 6. Afinar hiperparámetros (opcional)
+
+Optuna entrena varios modelos nuevos y puede tardar bastante en CPU. Hazlo solo
+después de tener un baseline funcional y usa exclusivamente validation:
+
+```powershell
+python tune.py --task binary --trials 10 --epochs 12 --device cpu
+python tune.py --task flavor --trials 15 --epochs 15 --device cpu
+
+python train.py --task binary --use-best --epochs 20 --patience 4 --device cpu
+python train.py --task flavor --use-best --epochs 25 --patience 5 --device cpu
+```
+
+Los estudios SQLite se guardan en `artifacts/` y pueden reanudarse ejecutando
+el mismo comando. `--use-best` reutiliza los hiperparámetros ganadores, no los
+pesos de los trials.
+
+## 7. Evaluar test y exportar ONNX
+
+Ejecuta test una sola vez, cuando ya no vayas a elegir épocas, arquitectura,
+umbral ni hiperparámetros según el resultado:
+
+```powershell
+python evaluate.py --test --device cpu
+python export_onnx.py --device cpu
+```
+
+Se generan:
+
+```text
+artifacts/evaluation.json
+artifacts/metadata.json
+artifacts/onnx/binary.onnx
+artifacts/onnx/flavor.onnx
+```
+
+Los gráficos se pueden reconstruir después, sin reentrenar. El comando lee los
+historiales existentes y ejecuta únicamente inferencia sobre test:
+
+```powershell
+python generate_report.py --device cpu
+```
+
+Genera `reports/RESUMEN_METRICAS.md`, `reports/metricas.json`, curvas de
+aprendizaje, ROC/PR, matrices de confusión y métricas por sabor.
+
+Usar repetidamente test para mejorar el modelo sería *data leakage* y dejaría
+de ser una evaluación final honesta.
+
+## 8. Ejecutar la aplicación Ionic
+
+Instala una versión compatible de Node.js, abre otra terminal y comprueba:
+
+```powershell
+node --version
+npm --version
+```
+
+Desde la raíz del proyecto:
+
+```powershell
 cd ionic-monster-auditor
 npm ci
 npm run sync:models
-npm start
+npm run lint
+npm run test:ci
+npm run build
+npm start -- --ssl --host 0.0.0.0 --allowed-hosts=true
 ```
-
-`download_dataset.py` guarda el origen en la caché de KaggleHub y crea
-`dataset_original/` como enlace, sin duplicar el dataset. `dataset_original/`
-nunca se modifica. `prepare_dataset.py --clean` borra solo
-`data/` y la recrea usando exactamente las siete carpetas elegidas. También
-incorpora `negativos_dificiles/` al train/validation binario, si existe. Durante
-esa preparación abre cada archivo, aplica la orientación EXIF, lo convierte a
-**JPEG RGB de 224×224** y omite solo los archivos que realmente no se pueden
-leer. Así el entrenamiento no pierde batches ni muestra "input ran out of data".
-Un PNG con paleta y transparencia podía mostrar un `UserWarning` de Pillow en
-versiones anteriores del script; no era un error ni detenía el proceso. La
-versión actual compone esa transparencia sobre fondo blanco antes de guardar JPEG.
-
-## GPU o CPU
-
-Los comandos eligen **GPU automáticamente** si TensorFlow detecta una; si no,
-usan CPU. Al comenzar muestran `DISPOSITIVO: GPU ...` o `DISPOSITIVO: CPU ...`.
-Puedes controlar el comportamiento:
-
-```powershell
-# Predeterminado: GPU si existe, CPU si no.
-.\.venv\Scripts\python.exe train.py --task binary --device auto
-
-# EC2: exige GPU; falla claramente si la AMI/driver no la expone.
-.\.venv\Scripts\python.exe train.py --task binary --device gpu
-
-# Prueba intencional en laptop/CPU.
-.\.venv\Scripts\python.exe train.py --task binary --device cpu
-```
-
-`tune.py`, `evaluate.py` y `export_onnx.py` aceptan el mismo flag. En la EC2
-actual `t3.medium` no hay GPU, por lo que se usa `--device auto` y el mensaje
-`DISPOSITIVO: CPU (auto)` es correcto. Usa `--device gpu` solo cuando
-`tf.config.list_physical_devices('GPU')` muestre una GPU.
-
-## EC2, sin enredarte
-
-La guía real, actualizada para la instancia `t3.medium` del laboratorio y para
-recuperar los ONNX, está en
-[`estudiar/00_ENTRENAR_EN_EC2.md`](estudiar/00_ENTRENAR_EN_EC2.md).
-
-La base SQLite de Optuna queda en `artifacts/optuna_binary.db` o
-`artifacts/optuna_flavor.db`: si EC2 se desconecta, el mismo comando continúa
-el estudio en vez de empezar de cero.

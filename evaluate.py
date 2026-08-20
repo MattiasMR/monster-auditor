@@ -11,6 +11,7 @@ from sklearn.metrics import average_precision_score, accuracy_score, classificat
 from config import ARTIFACTS_DIR, TASKS
 from train import load_data, predictions
 
+# 1. Evaluación de una tarea sobre el split test
 
 def evaluate(task: str) -> dict:
     model = tf.keras.models.load_model(ARTIFACTS_DIR / task / "model.keras")
@@ -26,6 +27,7 @@ def evaluate(task: str) -> dict:
             "macro_f1": float(f1_score(labels, predicted, average="macro", zero_division=0)),
             "report": classification_report(labels, predicted, target_names=TASKS[task]["classes"], zero_division=0)}
 
+# 2. Apertura explícita de test y guardado de resultados
 
 def main() -> None:
     parser = argparse.ArgumentParser()

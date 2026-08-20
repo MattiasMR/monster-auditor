@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// 1. Origen Python y destino Angular/Ionic
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const artifacts = resolve(appRoot, '..', 'artifacts');
 const destination = resolve(appRoot, 'src', 'assets', 'models');
@@ -18,6 +19,7 @@ const placeholder = { schemaVersion: 1, ready: false,
   flavor: { modelFile: 'flavor.onnx', classes: [], outputKind: 'probabilities' },
 };
 
+// 2. Copia validada o placeholder explícito cuando faltan modelos
 export async function syncModelAssets() {
   await mkdir(destination, { recursive: true });
   const metadataPath = resolve(artifacts, 'metadata.json');
@@ -38,4 +40,5 @@ export async function syncModelAssets() {
   console.log('Modelos sincronizados con Ionic.');
 }
 
+// 3. Entrada directa desde npm run sync:models
 if (process.argv[1] === fileURLToPath(import.meta.url)) await syncModelAssets();

@@ -4,6 +4,7 @@ import tensorflow as tf
 
 from config import INPUT_SHAPE
 
+# Arquitectura compartida: cambia solo la cantidad de salidas
 
 def build_cnn(units, filters=16, dropout=0.2, name="model"):
     """Devuelve un clasificador listo para entrenar con imágenes RGB 224x224."""

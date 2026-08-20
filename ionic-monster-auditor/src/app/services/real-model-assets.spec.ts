@@ -11,6 +11,7 @@ describe('assets reales de inferencia', () => {
     const metadata = (await response.json()) as {
       ready?: boolean;
       input?: { shape?: number[] };
+      flavor?: { classes?: string[] };
     };
 
     // En un clon limpio el placeholder es un estado valido y explicito. Tras
@@ -32,6 +33,8 @@ describe('assets reales de inferencia', () => {
     expect(Object.values(presence.probabilities).every(Number.isFinite)).toBeTrue();
     expect(Object.keys(presence.probabilities).length).toBe(2);
     expect(Object.values(flavor.probabilities).every(Number.isFinite)).toBeTrue();
-    expect(Object.keys(flavor.probabilities).length).toBe(3);
+    expect(Object.keys(flavor.probabilities)).toEqual(
+      metadata.flavor?.classes ?? [],
+    );
   });
 });
