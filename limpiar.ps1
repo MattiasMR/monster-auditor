@@ -27,12 +27,14 @@ $borrar = @(
        por = "cita archivos que ya no existen (data\prepare_dataset.py, reports\)" },
     @{ ruta = "negativos_extra";       por = "reemplazado por negativos_dificiles\ (mismas imagenes a 224x224)" },
     @{ ruta = "soda_can";              por = "reemplazado por negativos_dificiles\ (mismas imagenes a 224x224)" },
-    @{ ruta = "demo_phash.py";         por = "era didactico; el concepto ya esta en TEORIA_DESDE_CERO.md" }
+    @{ ruta = "demo_phash.py";         por = "era didactico; el concepto ya esta en TEORIA_DESDE_CERO.md" },
+    @{ ruta = "AluCan";                por = "194 MB de latas aplastadas vistas desde arriba: otro dominio, no se uso" },
+    @{ ruta = "fotos_telefono";        por = "77 MB de originales; quedan a 224x224 en fotos_prueba\" }
 )
 
 $conservar = @(
     "artifacts\presence_antes  -> el baseline de la comparacion controlada, es evidencia",
-    "fotos_telefono\           -> las 17 fotos del experimento fuera de dominio",
+    "fotos_prueba\             -> las 17 fotos del experimento, a 224x224 (250 KB)",
     "negativos_dificiles\      -> las 80 latas de otras marcas, a 224x224",
     "agregar_negativos.py, comparar.py, probar_carpeta.py",
     "                          -> el metodo del experimento; sin ellos no es reproducible"

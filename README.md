@@ -388,6 +388,59 @@ En `estudiar/`:
 
 ---
 
+## Dónde está cada cosa
+
+| Pregunta | Archivo | Dónde exactamente |
+|---|---|---|
+| ¿Dónde está definida la **arquitectura**? | `model.py` | `build_cnn()` — las 9 capas |
+| ¿Dónde **vive el modelo entrenado**? | `artifacts/presence/model.keras` | y `artifacts/flavor/model.keras` |
+| ¿Dónde se **entrena**? | `train.py` | `main()` → `modelo.fit(...)` |
+| ¿Dónde se define el **orden de las clases**? | `config.py` | `PRESENCE_CLASSES`, `FLAVOR_CLASSES` |
+| ¿Dónde se **normaliza** 0..255 → 0..1? | `model.py` | la capa `Rescaling(1/255)`, dentro del modelo |
+| ¿Dónde se **elige el umbral**? | `metrics.py` | `choose_threshold()`, invocado desde `train.py` |
+| ¿Dónde se **guarda el contrato**? | `train.py` | escribe `artifacts/<tarea>/metadata.json` |
+| ¿Dónde se decide **A → B**? | `pipeline.py` | `Pipeline.predecir()` — las 4 líneas centrales |
+| ¿Dónde se **carga** el modelo? | `pipeline.py` | `Pipeline.cargar()`, una sola vez |
+| ¿Dónde se convierte **BGR → RGB**? | `predict.py` | `analizar()` — `cv2.cvtColor` |
+| ¿Dónde se **agrupa por pHash**? | `prepare.py` | `asignar_splits()` |
+| ¿Dónde se **abre test**? | `evaluate.py` | `main()`, solo con `--confirm-test` |
+| ¿Dónde se **exporta a ONNX**? | `export_onnx.py` | `exportar()` |
+| ¿Dónde se **verifica la equivalencia**? | `export_onnx.py` | `verificar()` — compara logits y decisión |
+| ¿Dónde se calculan **precision, recall, F1, F2**? | `metrics.py` | `binary_scores()`, `fbeta()` |
+| ¿Dónde se calculan **PR-AUC y ROC-AUC**? | `metrics.py` | `pr_auc()`, `roc_auc()` |
+| ¿Dónde se **dibujan las curvas**? | `graficos.py` | una función por gráfico |
+| ¿Dónde se **demuestra** que B no corre? | `test_pipeline.py` | `test_B_no_se_ejecuta_cuando_A_rechaza` |
+| ¿Dónde está la **receta del dataset**? | `data/manifest_fuente.jsonl` | 2.590 rutas con su SHA-256 |
+| ¿Dónde está el **contrato que lee la app**? | `artifacts/metadata.json` | lo escribe `export_onnx.py` |
+
+### Orden para leer el código
+
+Sigue el viaje de una imagen. Cada archivo se apoya solo en los anteriores.
+
+| # | Archivo | Líneas | Qué entiendes al terminarlo |
+|---|---|---:|---|
+| 1 | `config.py` | 31 | Qué es un contrato y por qué el orden de las clases importa |
+| 2 | `model.py` | 58 | Dónde vive el modelo: las 9 capas y de dónde salen los 23.649 parámetros |
+| 3 | `metrics.py` | 300 | Todas las fórmulas, sin librerías de por medio |
+| 4 | `prepare.py` | 194 | De dónde salen las carpetas que Keras carga, y cómo se evita la fuga |
+| 5 | `train.py` | 187 | Dónde se entrena, dónde se elige el umbral y qué se guarda |
+| 6 | `pipeline.py` | 113 | La regla A → B: el producto |
+| 7 | `predict.py` | 124 | Cómo entra una imagen real: BGR, ROI, resize |
+| 8 | `evaluate.py` | 127 | Cómo se abre test una sola vez y qué es la propagación de errores |
+| 9 | `export_onnx.py` | 151 | Cómo se exporta y por qué no basta con que el archivo exista |
+| 10 | `graficos.py` | 200 | De dónde sale cada curva |
+| 11 | `test_pipeline.py` | 87 | Cómo se demuestra una afirmación en vez de prometerla |
+
+Los cuatro restantes —`download_dataset.py`, `agregar_negativos.py`,
+`comparar.py`, `probar_carpeta.py`— se leen solo si te preguntan por ellos.
+
+**Método:** lee los dos primeros enteros (89 líneas entre los dos). Del tercero
+en adelante, lee **solo los docstrings y los nombres de las funciones** en la
+primera pasada. Con eso ya sabes dónde vive cada cosa, que es lo que se
+pregunta. El detalle línea a línea está en `estudiar/GUIA_SIMPLE_EXPLICADA.md`.
+
+---
+
 ## Antes de entregar
 
 Lista de comprobación. Cada punto se verifica con un comando, no con la memoria.
