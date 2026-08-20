@@ -32,7 +32,7 @@ Para el modelo B:
 
 - **accuracy:** proporción total de sabores correctos.
 - **macro-F1:** calcula F1 de cada sabor y los promedia por igual; evita que
-  Aussie Lemonade, que tiene más fotos, esconda que otro sabor falla.
+  una clase con más fotos esconda que otro sabor falla.
 
 ## 4. Qué hace Optuna
 
@@ -61,3 +61,11 @@ La app clasifica el frame completo o una ROI. Para una góndola con muchas
 latas haría falta agregar detección de objetos. Además, la calidad depende de
 que las fotos reales se parezcan a las del dataset: por eso conviene probar
 con fotos de teléfono antes de afirmar que funciona en producción.
+
+## 8. Nota de ejecución real en EC2
+
+La instancia disponible fue `t3.medium`, sin GPU NVIDIA. Por eso TensorFlow
+muestra `[]` al listar GPUs y puede emitir `CUDA_ERROR_NO_DEVICE`; ambos son
+esperables y el proyecto continúa con CPU usando `--device auto`. Una AMI de
+Deep Learning incluye software CUDA, pero no agrega hardware GPU a una instancia
+CPU. Para entrenar con GPU se necesitaría una instancia permitida de familia G/P.

@@ -181,6 +181,9 @@ Tu prueba anterior terminó, por lo que comprobó que el modelo puede entrenar y
 guardar artefactos. No demuestra calidad final: una época es un *smoke test*.
 El warning `input ran out of data` ocurrió porque `ignore_errors()` descartaba
 batches al encontrar archivos incompatibles. La preparación nueva elimina ese
-atajo: convierte las entradas antes de entrenar. Los avisos PNG `iCCP` son
-perfiles de color defectuosos, no un error de aprendizaje; también desaparecen
-al convertir a JPEG.
+atajo: convierte las entradas antes de entrenar. Un aviso de Pillow sobre
+`Palette images` y transparencia no significa que la imagen sea corrupta: era
+un PNG indexado con alpha. El script actual aplica la transparencia y compone
+sobre blanco antes de guardar JPEG RGB. Los avisos PNG `iCCP` son perfiles de
+color defectuosos, no un error de aprendizaje; también desaparecen al convertir
+a JPEG.

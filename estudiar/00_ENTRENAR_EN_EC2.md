@@ -1,105 +1,63 @@
-# Entrenar Monster Auditor en AWS EC2
+# Entrenar Monster Auditor en la EC2 real del laboratorio
 
-Esta guía asume una EC2 **Linux con GPU NVIDIA**. El objetivo es entrenar en la
-GPU, descargar al laptop solo `artifacts/` y ejecutar Ionic localmente. La
-cámara y la app no necesitan estar en EC2.
+Esta guía describe el entorno que sí pudo lanzarse:
 
-## Instancia exacta que recomiendo
-
-Si tu laboratorio la ofrece, crea exactamente esto:
-
-| Ajuste | Valor |
+| Ajuste | Valor real |
 |---|---|
-| Tipo | `g4dn.xlarge` |
-| GPU | 1 x NVIDIA T4, 16 GB VRAM |
-| RAM / CPU | 16 GiB RAM, 4 vCPU |
-| AMI | **Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)** |
-| Disco raiz EBS | `gp3`, **100 GB** |
-| Seguridad | SSH TCP 22 desde **My IP**, no desde `0.0.0.0/0` |
+| Instancia | `t3.medium` |
+| Arquitectura | x86 de 64 bits |
+| AMI | Deep Learning Base AMI with Single CUDA (Ubuntu 24.04) |
+| GPU | No tiene |
+| Ejecución TensorFlow | CPU mediante `--device auto` |
 
-Es suficiente para esta CNN y Optuna. No elijas `g4ad`: trae GPU AMD y el
-entorno de TensorFlow/CUDA de esta guia es NVIDIA. Si no hay `g4dn.xlarge`, usa
-`g5.xlarge` (NVIDIA A10G, 22 GB VRAM); los comandos son los mismos. No uses
-instancias `t2/t3/t4g`: no tienen una GPU NVIDIA compatible para este flujo.
+La AMI trae software CUDA, pero `t3.medium` no tiene hardware NVIDIA. Por eso
+es correcto que `tf.config.list_physical_devices('GPU')` devuelva `[]` y que
+aparezca `CUDA_ERROR_NO_DEVICE`. No es un fallo del proyecto ni hay que instalar
+otro driver. El flag `--device gpu` fallaría a propósito; usa `--device auto`.
 
-## Antes de encender la instancia
+La política del laboratorio bloqueó instancias GPU. Si más adelante habilitan
+una instancia G/P, el mismo código detectará GPU automáticamente.
 
-El repositorio local contiene cambios sin commit. Por eso un `git clone` en
-EC2 **no incluirá esos cambios** hasta que subas el código actual a tu remoto.
-Haz una de estas dos cosas antes de conectarte:
+## 1. Conectarte y actualizar el código
 
-1. Revisa, haz commit y push del código (recomendado para reproducibilidad), y
-   luego clona esa rama en EC2.
-2. Sube una copia del código actual por SCP/SFTP, excluyendo `.venv/`,
-   `dataset_original/`, `data/` y `artifacts/`. No subas el dataset de 17 GB
-   desde tu laptop: se descarga directamente en AWS.
-
-Una GPU acelera el entrenamiento; preparar JPEGs es CPU/disco. Los 100 GB EBS
-dejan espacio para dataset original, `data/` preparada, entorno y resultados.
-
-## 1. Conectarte y comprobar la GPU
-
-Desde PowerShell, reemplaza usuario, IP y llave por los de tu laboratorio:
+Desde PowerShell:
 
 ```powershell
-ssh -i C:\ruta\laboratorio.pem ubuntu@IP_PUBLICA
+ssh -i C:\ruta\entrenar.pem ubuntu@IP_PUBLICA
 ```
 
-En EC2:
-
-```bash
-nvidia-smi
-python3 --version
-```
-
-`nvidia-smi` debe mostrar una GPU. Si no existe o falla, **detente**: no es un
-problema del proyecto sino de la AMI, driver o tipo de instancia. No instales
-CUDA manualmente si la AMI del laboratorio ya trae driver.
-
-## 2. Llevar solo el código
-
-### Opción recomendada: Git
-
-```bash
-git clone URL_DE_TU_REPOSITORIO monster-auditor
-cd monster-auditor
-```
-
-Si el repositorio ya estaba clonado, actualiza exactamente la rama que subiste:
+En EC2, cada vez que hagas un commit/push nuevo desde tu laptop:
 
 ```bash
 cd ~/monster-auditor
 git pull
-```
-
-No hagas `git pull` esperando ver cambios que aún existen solo en tu laptop.
-
-## 3. Crear el entorno Python
-
-```bash
-cd ~/monster-auditor
-python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install "tensorflow[and-cuda]==2.21.0"
 python -m pip install -r requirements.txt
 ```
 
-Verifica que TensorFlow vea una GPU, antes de descargar 17 GB:
+La llave `.pem` es privada: no la subas a Git ni la copies dentro del
+repositorio.
+
+## 2. Confirmar el dispositivo
 
 ```bash
 python -c "import tensorflow as tf; print(tf.__version__); print(tf.config.list_physical_devices('GPU'))"
 ```
 
-Debe aparecer una lista con al menos `PhysicalDevice(...GPU...)`. Si sale una
-lista vacía, conserva el resultado de `nvidia-smi` y el comando anterior para
-diagnosticar la instancia; entrenar en ese estado usa CPU.
+En esta instancia se espera algo equivalente a:
 
-## 4. Autenticar Kaggle y descargar el origen
+```text
+2.21.0
+[]
+```
 
-En Kaggle crea tu token `kaggle.json` desde Settings > API > Create New Token.
-No lo subas al repositorio ni lo pegues en documentación. Súbelo por un canal
-seguro a tu directorio personal de EC2 y luego ejecuta:
+El aviso sobre `cuInit` o `CUDA_ERROR_NO_DEVICE` solo dice que no encontró
+hardware GPU. Puedes continuar.
+
+## 3. Configurar Kaggle y descargar una sola vez
+
+Si todavía no existe, sube `kaggle.json` desde tu laptop mediante SCP y déjalo
+fuera del repositorio. En EC2:
 
 ```bash
 mkdir -p ~/.kaggle
@@ -109,35 +67,44 @@ chmod 600 ~/.kaggle/kaggle.json
 cd ~/monster-auditor
 source .venv/bin/activate
 python download_dataset.py
+ls -l dataset_original
 ```
 
-KaggleHub descarga el dataset completo a su caché y el script crea
-`dataset_original/` como enlace a esa descarga. No se duplica el dataset. Si se
-interrumpe, ejecuta de nuevo el mismo comando.
+`download_dataset.py` usa la llamada básica compatible de KaggleHub. Descarga el
+dataset a `~/.cache/kagglehub/...` y crea `dataset_original/` como un enlace a
+esa descarga. No duplica el dataset de 17 GB. Si el script informa que el enlace
+ya existe y apunta a la misma caché, es normal.
 
-## 5. Preparar datos (una vez por versión del dataset)
+## 4. Preparar los datos
 
 ```bash
 python prepare_dataset.py --clean
 ```
 
-Qué hace `--clean` exactamente:
+`--clean` borra únicamente `data/` y la genera de nuevo. No borra la caché de
+Kaggle ni `dataset_original/`. La preparación:
 
-1. Borra únicamente `data/` de la EC2.
-2. Deja intacto `dataset_original/` y nunca borra Kaggle.
-3. Conserva solo los siete sabores configurados y el binario Monster/no Monster.
-4. Reparte el `train` de Kaggle en 80% train y 20% validation con semilla 34.
-5. Usa el `val` original de Kaggle como `test` cerrado.
-6. Convierte todos los archivos que logra leer a JPEG RGB de 224×224. WebP y
-   PNG válidos pasan a JPEG; un archivo corrupto se omite y se informa el total.
+1. Conserva el binario Monster/no Monster y solo los siete sabores definidos.
+2. Convierte el `train` de Kaggle en 80% train y 20% validation, con semilla 34.
+3. Usa el `val` original como test cerrado.
+4. Convierte cada entrada válida a JPEG RGB de 224×224.
+5. Compone PNG con transparencia sobre fondo blanco antes de convertirlos a JPEG.
+6. Informa cuántos archivos realmente ilegibles tuvo que omitir.
 
-Esto tarda más que una copia, pero ocurre una vez y evita el warning anterior
-`input ran out of data`: TensorFlow recibe solo imágenes homogéneas y conoce el
-número real de batches.
+El aviso antiguo de Pillow:
 
-## 6. Entrenar en orden
+```text
+Palette images with Transparency expressed in bytes should be converted to RGBA images
+```
 
-Usa `tmux` para que el proceso sobreviva si se corta tu SSH:
+no era un error: corresponde a un PNG indexado con transparencia. La versión
+actual del script lo trata explícitamente. Si estabas ejecutando una versión
+anterior, deja que termine o, si la detuviste, ejecuta `git pull` y vuelve a
+correr `python prepare_dataset.py --clean`.
+
+## 5. Entrenar en CPU sin perder la sesión SSH
+
+En CPU el entrenamiento puede tardar bastante. Usa `tmux`:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y tmux
@@ -146,63 +113,74 @@ cd ~/monster-auditor
 source .venv/bin/activate
 ```
 
-Primero un baseline. Sirve para comprobar que todo funciona y tener una
-referencia; no abras test todavía:
+Primero ejecuta una prueba corta. No abre test:
 
 ```bash
-python train.py --task binary --epochs 12 --patience 4 --device gpu
-python train.py --task flavor --epochs 15 --patience 4 --device gpu
+python train.py --task binary --epochs 1 --device auto
+python train.py --task flavor --epochs 1 --device auto
 ```
 
-Luego Optuna. Cada trial entrena desde cero y mira solamente validation. Diez
-trials son suficientes para el examen; aumenta después solo si queda tiempo:
+Cada comando debe mostrar `DISPOSITIVO: CPU (auto)`. Si ambos terminan y crean
+`artifacts/binary/model.keras` y `artifacts/flavor/model.keras`, continúa con el
+entrenamiento final:
 
 ```bash
-python tune.py --task binary --trials 10 --epochs 12 --device gpu
-python tune.py --task flavor --trials 10 --epochs 15 --device gpu
+python train.py --task binary --epochs 20 --patience 4 --device auto
+python train.py --task flavor --epochs 25 --patience 5 --device auto
 ```
 
-Si se corta la EC2 o `tmux`, vuelve a entrar y ejecuta el mismo comando: los
-estudios SQLite `artifacts/optuna_binary.db` y `optuna_flavor.db` se reanudan.
+`EarlyStopping` puede terminar antes si `val_loss` no mejora. Para soltar SSH
+sin detener el proceso: `Ctrl+B`, luego `D`. Para volver: `tmux attach -t monster`.
 
-Entrena una vez la versión final con los parámetros ganadores:
+### Optuna: solo si queda tiempo
+
+En CPU, cada trial vuelve a entrenar desde cero. Primero consigue los dos
+modelos funcionales. Si queda tiempo, ejecuta pocos trials:
 
 ```bash
-python train.py --task binary --use-best --epochs 20 --patience 4 --device gpu
-python train.py --task flavor --use-best --epochs 25 --patience 5 --device gpu
+python tune.py --task binary --trials 5 --epochs 6 --device auto
+python tune.py --task flavor --trials 5 --epochs 8 --device auto
 ```
 
-Mira el progreso de GPU desde otra sesión SSH:
+Después reentrena una vez usando los parámetros ganadores:
 
 ```bash
-watch -n 2 nvidia-smi
+python train.py --task binary --use-best --epochs 20 --patience 4 --device auto
+python train.py --task flavor --use-best --epochs 25 --patience 5 --device auto
 ```
 
-Para salir de `tmux` sin detener el entrenamiento: `Ctrl+B`, luego `D`. Para
-volver: `tmux attach -t monster`.
+Optuna usa solo validation y guarda sus estudios SQLite para poder reanudar.
+No ejecutes Optuna si aún no tienes tiempo suficiente para el reentrenamiento
+final y la exportación.
 
-## 7. Medir una sola vez, exportar y traer resultados
+## 6. Test, ONNX y recuperación en el laptop
 
-Solo cuando elegiste la versión final:
+Cuando ya decidiste el modelo final, abre test una sola vez y exporta:
 
 ```bash
-python evaluate.py --test
-python export_onnx.py
+python evaluate.py --test --device auto
+python export_onnx.py --device auto
 ```
 
-Guarda el JSON que imprime test. No repitas entrenamiento cambiando decisiones
-según ese número: si lo haces, test deja de ser una evaluación honesta.
+Esto debe producir:
 
-Desde el laptop descarga los resultados a una carpeta nueva. Este script se
-niega a mezclar artefactos antiguos con los de EC2:
+```text
+artifacts/binary/model.keras
+artifacts/flavor/model.keras
+artifacts/evaluation.json
+artifacts/metadata.json
+artifacts/onnx/binary.onnx
+artifacts/onnx/flavor.onnx
+```
+
+En tu laptop, desde la raíz del repositorio:
 
 ```powershell
-cd C:\Users\Mattias Morales\Documents\udd\framework_ia\monster-auditor
-.\scripts\descargar_artifacts_ec2.ps1 -RemoteHost IP_PUBLICA -KeyPath C:\ruta\laboratorio.pem
+.\scripts\descargar_artifacts_ec2.ps1 -RemoteHost IP_PUBLICA -KeyPath C:\ruta\entrenar.pem
 ```
 
-Revisa `from-ec2\artifacts\evaluation.json`, `metadata.json` y los dos ONNX.
-Después reemplaza conscientemente los artefactos locales y sincroniza Ionic:
+El script descarga a `from-ec2/artifacts/` y comprueba ambos ONNX. Revisa
+`evaluation.json` antes de reemplazar los modelos locales:
 
 ```powershell
 Copy-Item -Recurse -Force .\from-ec2\artifacts\* .\artifacts\
@@ -211,16 +189,15 @@ npm run sync:models
 npm run build
 ```
 
-El último paso copia `artifacts/onnx/binary.onnx`, `flavor.onnx` y
-`metadata.json` dentro de Ionic. La aplicación queda offline: la inferencia se
-ejecuta en el dispositivo, no en EC2.
+Ionic copia `binary.onnx`, `flavor.onnx` y `metadata.json` a sus assets. La
+inferencia de cámara ocurre en tu teléfono/navegador, no en EC2.
 
-## Checklist de entrega
+## Checklist honesto
 
-- [ ] `nvidia-smi` muestra la GPU y TensorFlow muestra un dispositivo GPU.
-- [ ] `prepare_dataset.py --clean` terminó sin modificar `dataset_original/`.
-- [ ] Existen `artifacts/binary/model.keras` y `artifacts/flavor/model.keras`.
-- [ ] Existe `artifacts/evaluation.json`, producido una vez al final.
-- [ ] Existen los dos ONNX y `artifacts/metadata.json`.
-- [ ] `npm run sync:models` y `npm run build` terminan correctamente en laptop.
-- [ ] Puedes explicar por qué validation decide y test solo informa.
+- [ ] La preparación terminó y mostró conteos por clase.
+- [ ] Los dos smoke tests de una época terminaron.
+- [ ] Entrené los dos modelos finales con train y validation, sin abrir test.
+- [ ] `evaluation.json` fue producido solo al final.
+- [ ] `export_onnx.py` creó los dos ONNX.
+- [ ] `npm run sync:models` y `npm run build` funcionan en laptop.
+- [ ] Al terminar, detengo la instancia para no consumir horas del laboratorio.

@@ -37,6 +37,8 @@ otro validation. Por eso `tune.py` nunca lo carga.
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+# En una EC2 nueva. En tu laptop, omite esto si ya existe dataset_original/.
+.\.venv\Scripts\python.exe download_dataset.py
 .\.venv\Scripts\python.exe prepare_dataset.py --clean
 
 # Baseline simple: primero que funcione.
@@ -69,6 +71,9 @@ incorpora `negativos_dificiles/` al train/validation binario, si existe. Durante
 esa preparación abre cada archivo, aplica la orientación EXIF, lo convierte a
 **JPEG RGB de 224×224** y omite solo los archivos que realmente no se pueden
 leer. Así el entrenamiento no pierde batches ni muestra "input ran out of data".
+Un PNG con paleta y transparencia podía mostrar un `UserWarning` de Pillow en
+versiones anteriores del script; no era un error ni detenía el proceso. La
+versión actual compone esa transparencia sobre fondo blanco antes de guardar JPEG.
 
 ## GPU o CPU
 
@@ -87,17 +92,16 @@ Puedes controlar el comportamiento:
 .\.venv\Scripts\python.exe train.py --task binary --device cpu
 ```
 
-`tune.py`, `evaluate.py` y `export_onnx.py` aceptan el mismo flag. En una EC2
-usa `--device gpu` para no pagar una GPU que el entorno no está usando.
+`tune.py`, `evaluate.py` y `export_onnx.py` aceptan el mismo flag. En la EC2
+actual `t3.medium` no hay GPU, por lo que se usa `--device auto` y el mensaje
+`DISPOSITIVO: CPU (auto)` es correcto. Usa `--device gpu` solo cuando
+`tf.config.list_physical_devices('GPU')` muestre una GPU.
 
 ## EC2, sin enredarte
 
-1. Sube el repositorio sin `.venv`, `dataset_original`, `data` ni `artifacts`.
-2. En EC2 instala Python, crea `.venv` e instala `requirements.txt`.
-3. Copia o descarga el dataset allí y ejecuta los mismos comandos desde
-   `prepare_dataset.py --clean`.
-4. Ejecuta primero el baseline; luego Optuna con pocos trials. Descarga al
-   final `artifacts/` y corre `npm run sync:models` en tu laptop para Ionic.
+La guía real, actualizada para la instancia `t3.medium` del laboratorio y para
+recuperar los ONNX, está en
+[`estudiar/00_ENTRENAR_EN_EC2.md`](estudiar/00_ENTRENAR_EN_EC2.md).
 
 La base SQLite de Optuna queda en `artifacts/optuna_binary.db` o
 `artifacts/optuna_flavor.db`: si EC2 se desconecta, el mismo comando continúa

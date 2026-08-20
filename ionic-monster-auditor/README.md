@@ -18,7 +18,7 @@ dependencias fijadas en el lockfile. No se usa CDN durante la ejecución.
 El script espera estos artefactos del proyecto Python:
 
     ../artifacts/metadata.json
-    ../artifacts/onnx/presence.onnx
+    ../artifacts/onnx/binary.onnx
     ../artifacts/onnx/flavor.onnx
 
 Luego ejecuta:

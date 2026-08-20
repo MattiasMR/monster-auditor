@@ -124,8 +124,10 @@
     orden de clases y umbral.
 
 33. **¿Qué aporta EC2?**
-    GPU para entrenar más rápido. El modelo final ONNX se ejecuta localmente en
-    la app; EC2 no es parte de la inferencia del usuario.
+    Ejecuta entrenamiento remoto. Si tiene GPU, TensorFlow la usa con
+    `--device auto`; en mi laboratorio la instancia `t3.medium` no tiene GPU y
+    por eso entreno con CPU. El ONNX final se ejecuta localmente en la app; EC2
+    no es parte de la inferencia del usuario.
 
 34. **¿Cuál es el límite principal del proyecto?**
     Depende de fotos similares al dataset y no detecta objetos. Debo probar

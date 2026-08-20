@@ -26,7 +26,7 @@ entregues; no encuentra una lata ni cuenta varias latas en una góndola.
 
 | Ruta | Rol | ¿Se puede borrar? |
 |---|---|---|
-| `dataset_original/` | descarga cruda e inmutable de Kaggle | No salvo que quieras volver a descargar 17 GB |
+| `dataset_original/` | dataset crudo; en EC2 es enlace a la caché de KaggleHub | No; borrarlo rompe la ruta aunque no borra la caché |
 | `negativos_dificiles/` | extras tuyos para "no Monster" | No, son datos fuente tuyos |
 | `data/` | copia preparada, RGB JPEG y separada | Sí; se regenera con `--clean` |
 | `artifacts/` | modelos, métricas, estudio Optuna y ONNX | Sí, pero perderías resultados entrenados |
@@ -49,11 +49,12 @@ La semilla 34 hace que el split aleatorio sea repetible: con el mismo dataset y
 código, cada imagen vuelve al mismo split. No garantiza igualdad absoluta entre
 GPU distintas, pero sí elimina una fuente importante de variación.
 
-### `download_dataset.py`: obtener el origen
+### `download_dataset.py`: obtener el origen sin duplicarlo
 
-Llama `kagglehub.dataset_download(...)` con `output_dir="dataset_original"`.
-No realiza limpieza, no etiqueta datos y no modifica el dataset después de
-descargarlo. Su trabajo termina al imprimir la ruta descargada.
+Llama `kagglehub.dataset_download(...)` sin argumentos opcionales para ser
+compatible con la versión instalada en EC2. KaggleHub descarga una vez en
+`~/.cache/kagglehub/...`; el script crea `dataset_original/` como enlace a esa
+carpeta. No realiza limpieza, no etiqueta datos ni duplica el dataset.
 
 ### `prepare_dataset.py`: pasar de datos crudos a datos usables
 
@@ -63,8 +64,9 @@ Este es el puente entre Kaggle y TensorFlow.
 2. Para `train`, baraja de forma reproducible y separa 80% train / 20%
    validation.
 3. Copia el `val` publicado por Kaggle como test.
-4. Abre cada imagen con Pillow, corrige orientación EXIF, convierte a RGB,
-   redimensiona a 224×224 y guarda JPEG.
+4. Abre cada imagen con Pillow, corrige orientación EXIF y redimensiona a
+   224×224. Si trae transparencia, la compone sobre blanco; después guarda JPEG
+   RGB de tres canales.
 5. Si un archivo es ilegible, lo cuenta como omitido. No toca el archivo fuente.
 
 El `--clean` solo borra `data/`. Es necesario porque el dataset preparado es un
@@ -109,6 +111,11 @@ validation y se guardan en `metadata.json`.
 La opción `--use-best` lee los tres hiperparámetros de
 `artifacts/<task>/best_params.json` producido por Optuna; no reusa pesos de los
 trials. El modelo final siempre inicia una nueva capacitación.
+
+Antes de entrenar, `runtime.py` lee `--device`. Con `auto` (predeterminado),
+TensorFlow usa GPU si la detecta y CPU si no. `gpu` exige una GPU y falla si no
+existe; `cpu` la oculta deliberadamente. La EC2 actual es `t3.medium`, por lo
+que su salida correcta es `DISPOSITIVO: CPU (auto)`.
 
 ### `tune.py`: elegir hiperparámetros
 

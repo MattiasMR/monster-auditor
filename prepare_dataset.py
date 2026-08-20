@@ -33,8 +33,24 @@ def copy_images(paths: list[Path], destination: Path) -> int:
     for path in paths:
         try:
             with Image.open(path) as image:
-                # Exif corrige fotos tomadas de lado; convert garantiza tres canales.
-                image = ImageOps.exif_transpose(image).convert("RGB")
+                # Exif corrige fotos tomadas de lado. Algunos PNG usan paleta
+                # con transparencia en bytes: primero se vuelve RGBA y luego se
+                # compone sobre blanco, porque JPEG/RGB no tiene canal alpha.
+                image = ImageOps.exif_transpose(image)
+                if image.mode == "P" and isinstance(image.info.get("transparency"), bytes):
+                    try:
+                        image.apply_transparency()
+                    except (IndexError, ValueError):
+                        # Paleta mal formada: aun intentamos obtener RGBA en vez
+                        # de abortar toda la preparación por una sola imagen.
+                        pass
+                    image = image.convert("RGBA")
+                if image.mode in {"RGBA", "LA"}:
+                    background = Image.new("RGB", image.size, "white")
+                    background.paste(image, mask=image.getchannel("A"))
+                    image = background
+                else:
+                    image = image.convert("RGB")
                 image = image.resize((224, 224), Image.Resampling.BILINEAR)
                 image.save(destination / f"{saved:05d}.jpg", "JPEG", quality=90)
             saved += 1
