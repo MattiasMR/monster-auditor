@@ -20,6 +20,9 @@ _demo/
 resultado.jpg
 *.log
 
+# Llaves privadas de EC2: se usan localmente con SSH/SCP, nunca en Git.
+*.pem
+
 # Ionic / Angular: dependencias y builds reproducibles.
 ionic-monster-auditor/node_modules/
 ionic-monster-auditor/www/

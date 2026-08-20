@@ -111,9 +111,9 @@ source .venv/bin/activate
 python download_dataset.py
 ```
 
-KaggleHub descarga el dataset completo directamente en `dataset_original/`.
-El script usa `output_dir`, por lo que no duplica la descarga en su caché por
-defecto. Si se interrumpe, ejecuta de nuevo el mismo comando.
+KaggleHub descarga el dataset completo a su caché y el script crea
+`dataset_original/` como enlace a esa descarga. No se duplica el dataset. Si se
+interrumpe, ejecuta de nuevo el mismo comando.
 
 ## 5. Preparar datos (una vez por versión del dataset)
 

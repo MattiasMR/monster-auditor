@@ -61,7 +61,9 @@ npm run sync:models
 npm start
 ```
 
-`dataset_original/` nunca se modifica. `prepare_dataset.py --clean` borra solo
+`download_dataset.py` guarda el origen en la caché de KaggleHub y crea
+`dataset_original/` como enlace, sin duplicar el dataset. `dataset_original/`
+nunca se modifica. `prepare_dataset.py --clean` borra solo
 `data/` y la recrea usando exactamente las siete carpetas elegidas. También
 incorpora `negativos_dificiles/` al train/validation binario, si existe. Durante
 esa preparación abre cada archivo, aplica la orientación EXIF, lo convierte a
