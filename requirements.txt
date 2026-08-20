@@ -1,12 +1,10 @@
-# Entorno probado con Python 3.12.10 en Windows y Linux.
-# Cada dependencia esta aqui porque algun script la usa. No hay ninguna de mas.
-
-tensorflow==2.21.0          # entrenar, cargar y exportar los modelos
-tf2onnx==1.17.0             # lo usa por dentro model.export(format="onnx") de Keras 3
-onnx==1.22.0                # onnx.checker en export_onnx.py
-onnxruntime==1.28.0         # ejecutar el .onnx y comparar contra Keras
-
-opencv-python==4.12.0.88    # camara, video, BGR->RGB y resize en predict/pipeline
-Pillow==12.3.0              # abrir, orientar por EXIF y redimensionar en prepare
-ImageHash==4.3.2            # pHash: agrupar imagenes visualmente iguales
-matplotlib==3.11.1          # graficos.py: ROC, PR, umbral, matrices y curvas
+# Mismo entorno en laptop y EC2. Python 3.12.
+tensorflow==2.21.0
+tf2onnx==1.17.0
+onnx==1.22.0
+onnxruntime==1.28.0
+opencv-python==4.12.0.88
+scikit-learn==1.8.0
+optuna==4.8.0
+kagglehub==0.3.13
+Pillow==12.3.0

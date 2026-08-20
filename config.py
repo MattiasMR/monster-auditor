@@ -1,31 +1,33 @@
-"""Contrato central del proyecto. Todo lo que otros scripts deben respetar.
-
-Si algo aqui cambia, cambia en todo el proyecto. Esa es la unica razon
-por la que este archivo existe.
-"""
+"""Las pocas decisiones fijas del proyecto."""
 
 from pathlib import Path
 
-# --- rutas ---------------------------------------------------------------
 ROOT = Path(__file__).resolve().parent
-RAW_DIR = ROOT / "data" / "raw"           # descarga original, no se modifica
-DATA_DIR = ROOT / "data" / "prepared"     # dataset entrenable (lo crea prepare.py)
-ARTIFACTS_DIR = ROOT / "artifacts"        # modelos, metadata y reportes
+DATASET_ORIGINAL_DIR = ROOT / "dataset_original"
+# KaggleHub puede quedar enlazado directamente a la carpeta del dataset o a una
+# carpeta que contiene "MonsterAI - dataset". Aceptamos ambas formas para EC2.
+SOURCE_DIR = DATASET_ORIGINAL_DIR / "MonsterAI - dataset"
+if not SOURCE_DIR.exists():
+    SOURCE_DIR = DATASET_ORIGINAL_DIR
+DATA_DIR = ROOT / "data"
+ARTIFACTS_DIR = ROOT / "artifacts"
 
-# --- contrato de la imagen ----------------------------------------------
-IMAGE_SIZE = (224, 224)                      # (alto, ancho)
-INPUT_SHAPE = (224, 224, 3)                  # alto, ancho, canales RGB
-SEED = 42
+IMAGE_SIZE = (224, 224)
+INPUT_SHAPE = (224, 224, 3)
+SEED = 34
 BATCH_SIZE = 32
 
-# --- clases (el ORDEN es parte del contrato: define el indice del logit) --
-PRESENCE_CLASSES = ["no_monster", "monster"]                 # 1 logit, positivo = monster
-FLAVOR_CLASSES = ["mango_loco", "original", "ultra_white"]   # 3 logits, indices 0,1,2
-
-TASKS = {
-    "presence": {"classes": PRESENCE_CLASSES, "units": 1},
-    "flavor": {"classes": FLAVOR_CLASSES, "units": 3},
+FLAVORS = {
+    "mango_loco": "Juiced Mango Loco",
+    "original": "Monster Energy",
+    "ultra_white": "Ultra White",
+    "ultra_peachy_keen": "Ultra Peachy Keen",
+    "aussie_lemonade": "Aussie Lemonade",
+    "zero_sugar": "Monster Energy Zero Sugar",
+    "ultra_gold": "Ultra Gold",
 }
 
-# Fraccion del split remoto de entrenamiento que se aparta como validation.
-VALIDATION_FRACTION = 0.20
+TASKS = {
+    "binary": {"classes": ["no_monster", "monster"], "units": 1},
+    "flavor": {"classes": list(FLAVORS), "units": len(FLAVORS)},
+}

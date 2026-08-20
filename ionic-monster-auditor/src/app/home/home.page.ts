@@ -197,6 +197,10 @@ export class HomePage implements AfterViewInit, OnDestroy {
       mango_loco: 'Mango Loco',
       original: 'Original',
       ultra_white: 'Ultra White',
+      ultra_peachy_keen: 'Ultra Peachy Keen',
+      aussie_lemonade: 'Aussie Lemonade',
+      zero_sugar: 'Monster Energy Zero Sugar',
+      ultra_gold: 'Ultra Gold',
     };
     return labels[className] ?? className;
   }

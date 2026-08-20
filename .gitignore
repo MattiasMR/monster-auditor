@@ -4,10 +4,10 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# El dataset se reconstruye con download_dataset.py + prepare.py.
-# data/manifest_fuente.jsonl SI entra: es la receta reproducible.
-data/raw/
-data/prepared/
+# Fuente local grande y datos derivados. Nunca se suben a Git.
+dataset_original/
+archive.zip
+data/
 
 # Modelos, reportes y graficos: los regeneran train.py, evaluate.py y graficos.py.
 artifacts/
