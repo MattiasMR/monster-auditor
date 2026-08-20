@@ -11,6 +11,8 @@ ejecutar el mismo comando lo reanuda. Test no aparece en este archivo.
 import argparse
 import json
 
+from runtime import DEVICE_MODE, configure_tensorflow
+
 import optuna
 import tensorflow as tf
 from sklearn.metrics import f1_score
@@ -56,8 +58,11 @@ def main() -> None:
     parser.add_argument("--task", choices=TASKS, required=True)
     parser.add_argument("--trials", type=int, default=10)
     parser.add_argument("--epochs", type=int, default=12)
+    parser.add_argument("--device", choices=("auto", "gpu", "cpu"), default=DEVICE_MODE,
+                        help="auto=GPU si existe, gpu=exige GPU, cpu=la fuerza")
     args = parser.parse_args()
 
+    configure_tensorflow(tf)
     ARTIFACTS_DIR.mkdir(exist_ok=True)
     study = optuna.create_study(
         study_name=f"monster_{args.task}", direction="maximize",

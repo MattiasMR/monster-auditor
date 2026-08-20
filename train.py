@@ -4,6 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
+from runtime import DEVICE_MODE, configure_tensorflow
+
 import numpy as np
 import tensorflow as tf
 from sklearn.metrics import average_precision_score, accuracy_score, f1_score, precision_score, recall_score
@@ -71,7 +73,12 @@ def main() -> None:
     parser.add_argument("--learning-rate", type=float, default=0.001)
     parser.add_argument("--use-best", action="store_true",
                         help="usa artifacts/<task>/best_params.json creado por tune.py")
+    parser.add_argument("--device", choices=("auto", "gpu", "cpu"), default=DEVICE_MODE,
+                        help="auto=GPU si existe, gpu=exige GPU, cpu=la fuerza")
     args = parser.parse_args()
+
+    # runtime.py ya leyo --device antes de importar TensorFlow.
+    configure_tensorflow(tf)
 
     if args.use_best:
         best_file = ARTIFACTS_DIR / args.task / "best_params.json"
@@ -105,7 +112,7 @@ def main() -> None:
         "validation": result,
         "training": {"seed": SEED, "epochs": len(history.history["loss"]),
                      "filters": args.filters, "dropout": args.dropout,
-                     "learning_rate": args.learning_rate},
+                     "learning_rate": args.learning_rate, "device_request": args.device},
     }
     (destination / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
     (destination / "history.json").write_text(json.dumps(history.history, indent=2), encoding="utf-8")

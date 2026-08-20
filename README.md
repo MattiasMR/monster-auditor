@@ -68,6 +68,26 @@ esa preparación abre cada archivo, aplica la orientación EXIF, lo convierte a
 **JPEG RGB de 224×224** y omite solo los archivos que realmente no se pueden
 leer. Así el entrenamiento no pierde batches ni muestra "input ran out of data".
 
+## GPU o CPU
+
+Los comandos eligen **GPU automáticamente** si TensorFlow detecta una; si no,
+usan CPU. Al comenzar muestran `DISPOSITIVO: GPU ...` o `DISPOSITIVO: CPU ...`.
+Puedes controlar el comportamiento:
+
+```powershell
+# Predeterminado: GPU si existe, CPU si no.
+.\.venv\Scripts\python.exe train.py --task binary --device auto
+
+# EC2: exige GPU; falla claramente si la AMI/driver no la expone.
+.\.venv\Scripts\python.exe train.py --task binary --device gpu
+
+# Prueba intencional en laptop/CPU.
+.\.venv\Scripts\python.exe train.py --task binary --device cpu
+```
+
+`tune.py`, `evaluate.py` y `export_onnx.py` aceptan el mismo flag. En una EC2
+usa `--device gpu` para no pagar una GPU que el entorno no está usando.
+
 ## EC2, sin enredarte
 
 1. Sube el repositorio sin `.venv`, `dataset_original`, `data` ni `artifacts`.

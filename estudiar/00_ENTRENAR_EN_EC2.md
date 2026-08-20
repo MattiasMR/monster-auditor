@@ -4,6 +4,24 @@ Esta guía asume una EC2 **Linux con GPU NVIDIA**. El objetivo es entrenar en la
 GPU, descargar al laptop solo `artifacts/` y ejecutar Ionic localmente. La
 cámara y la app no necesitan estar en EC2.
 
+## Instancia exacta que recomiendo
+
+Si tu laboratorio la ofrece, crea exactamente esto:
+
+| Ajuste | Valor |
+|---|---|
+| Tipo | `g4dn.xlarge` |
+| GPU | 1 x NVIDIA T4, 16 GB VRAM |
+| RAM / CPU | 16 GiB RAM, 4 vCPU |
+| AMI | **Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)** |
+| Disco raiz EBS | `gp3`, **100 GB** |
+| Seguridad | SSH TCP 22 desde **My IP**, no desde `0.0.0.0/0` |
+
+Es suficiente para esta CNN y Optuna. No elijas `g4ad`: trae GPU AMD y el
+entorno de TensorFlow/CUDA de esta guia es NVIDIA. Si no hay `g4dn.xlarge`, usa
+`g5.xlarge` (NVIDIA A10G, 22 GB VRAM); los comandos son los mismos. No uses
+instancias `t2/t3/t4g`: no tienen una GPU NVIDIA compatible para este flujo.
+
 ## Antes de encender la instancia
 
 El repositorio local contiene cambios sin commit. Por eso un `git clone` en
@@ -16,10 +34,8 @@ Haz una de estas dos cosas antes de conectarte:
    `dataset_original/`, `data/` y `artifacts/`. No subas el dataset de 17 GB
    desde tu laptop: se descarga directamente en AWS.
 
-En el laboratorio escoge una instancia de familia `g` o `p` y una imagen que
-ya traiga driver NVIDIA (por ejemplo, una Deep Learning AMI). Una GPU acelera
-el entrenamiento; preparar JPEGs es CPU/disco. Reserva al menos 40 GB de disco
-libre: dataset original + `data/` preparada + resultados.
+Una GPU acelera el entrenamiento; preparar JPEGs es CPU/disco. Los 100 GB EBS
+dejan espacio para dataset original, `data/` preparada, entorno y resultados.
 
 ## 1. Conectarte y comprobar la GPU
 
@@ -134,16 +150,16 @@ Primero un baseline. Sirve para comprobar que todo funciona y tener una
 referencia; no abras test todavía:
 
 ```bash
-python train.py --task binary --epochs 12 --patience 4
-python train.py --task flavor --epochs 15 --patience 4
+python train.py --task binary --epochs 12 --patience 4 --device gpu
+python train.py --task flavor --epochs 15 --patience 4 --device gpu
 ```
 
 Luego Optuna. Cada trial entrena desde cero y mira solamente validation. Diez
 trials son suficientes para el examen; aumenta después solo si queda tiempo:
 
 ```bash
-python tune.py --task binary --trials 10 --epochs 12
-python tune.py --task flavor --trials 10 --epochs 15
+python tune.py --task binary --trials 10 --epochs 12 --device gpu
+python tune.py --task flavor --trials 10 --epochs 15 --device gpu
 ```
 
 Si se corta la EC2 o `tmux`, vuelve a entrar y ejecuta el mismo comando: los
@@ -152,8 +168,8 @@ estudios SQLite `artifacts/optuna_binary.db` y `optuna_flavor.db` se reanudan.
 Entrena una vez la versión final con los parámetros ganadores:
 
 ```bash
-python train.py --task binary --use-best --epochs 20 --patience 4
-python train.py --task flavor --use-best --epochs 25 --patience 5
+python train.py --task binary --use-best --epochs 20 --patience 4 --device gpu
+python train.py --task flavor --use-best --epochs 25 --patience 5 --device gpu
 ```
 
 Mira el progreso de GPU desde otra sesión SSH:
@@ -177,11 +193,19 @@ python export_onnx.py
 Guarda el JSON que imprime test. No repitas entrenamiento cambiando decisiones
 según ese número: si lo haces, test deja de ser una evaluación honesta.
 
-Desde el laptop descarga los resultados. Ejecuta desde la carpeta local del
-proyecto y ajusta usuario/IP:
+Desde el laptop descarga los resultados a una carpeta nueva. Este script se
+niega a mezclar artefactos antiguos con los de EC2:
 
 ```powershell
-scp -i C:\ruta\laboratorio.pem -r ubuntu@IP_PUBLICA:~/monster-auditor/artifacts .
+cd C:\Users\Mattias Morales\Documents\udd\framework_ia\monster-auditor
+.\scripts\descargar_artifacts_ec2.ps1 -RemoteHost IP_PUBLICA -KeyPath C:\ruta\laboratorio.pem
+```
+
+Revisa `from-ec2\artifacts\evaluation.json`, `metadata.json` y los dos ONNX.
+Después reemplaza conscientemente los artefactos locales y sincroniza Ionic:
+
+```powershell
+Copy-Item -Recurse -Force .\from-ec2\artifacts\* .\artifacts\
 cd ionic-monster-auditor
 npm run sync:models
 npm run build

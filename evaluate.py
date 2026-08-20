@@ -3,6 +3,8 @@
 import argparse
 import json
 
+from runtime import DEVICE_MODE, configure_tensorflow
+
 import tensorflow as tf
 from sklearn.metrics import average_precision_score, accuracy_score, classification_report, f1_score, precision_score, recall_score
 
@@ -28,9 +30,11 @@ def evaluate(task: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--test", action="store_true", help="confirma la evaluación final")
+    parser.add_argument("--device", choices=("auto", "gpu", "cpu"), default=DEVICE_MODE)
     args = parser.parse_args()
     if not args.test:
         raise SystemExit("No uses test para decidir. Cuando todo esté final, ejecuta: python evaluate.py --test")
+    configure_tensorflow(tf)
     result = {task: evaluate(task) for task in TASKS}
     (ARTIFACTS_DIR / "evaluation.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))

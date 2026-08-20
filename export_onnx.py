@@ -2,6 +2,8 @@
 
 import json
 
+from runtime import DEVICE_MODE, configure_tensorflow
+
 import onnx
 import tensorflow as tf
 
@@ -20,6 +22,12 @@ def export(task: str) -> dict:
 
 
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--device", choices=("auto", "gpu", "cpu"), default=DEVICE_MODE)
+    parser.parse_args()
+    configure_tensorflow(tf)
     binary = export("binary")
     flavor = export("flavor")
     metadata = {
